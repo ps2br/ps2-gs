@@ -21,6 +21,7 @@ struct SVramBlock {
 	unsigned int iSize;
 	unsigned int iUseCount;
 	unsigned int iUseCountPrev;
+	unsigned int iReserved; // Reserved with gsKit_TexManager_reserve, never evicted
 
 	GSTEXTURE * tex;
 	struct SVramBlock * pNext;
@@ -50,6 +51,7 @@ _blockCreate(unsigned int start, unsigned int size)
 	block->iSize = size;
 	block->iUseCount = 0;
 	block->iUseCountPrev = 0;
+	block->iReserved = 0;
 
 	block->tex = NULL;
 	block->pNext = NULL;
@@ -152,16 +154,26 @@ _blockGetWeight(struct SVramBlock * block)
 }
 
 //---------------------------------------------------------------------------
-// Simple block allocator
+// Does a free block have room for size bytes starting at an aligned address
+static inline int
+_blockFits(struct SVramBlock * block, unsigned int size, unsigned int align)
+{
+	unsigned int start = (block->iStart + align - 1) & ~(align - 1);
+
+	return (block->tex == NULL) && (block->iStart + block->iSize >= start + size);
+}
+
+//---------------------------------------------------------------------------
+// Simple block allocator, align must be a power of 2
 static inline struct SVramBlock *
-_blockAlloc(unsigned int size)
+_blockAlloc(unsigned int size, unsigned int align)
 {
 	struct SVramBlock * block = NULL;
 	unsigned int weight = 0;
 
 	// Locate free block
 	for (block = __head; block != NULL; block = block->pNext) {
-		if ((block->tex == NULL) && (block->iSize >= size)) {
+		if (_blockFits(block, size, align)) {
 			// Free block found (first fit)
 			break;
 		}
@@ -172,11 +184,15 @@ _blockAlloc(unsigned int size)
 
 		// Free blocks starting with the least used textures
 		for (block = __head; block != NULL; block = block->pNext) {
+			if (block->iReserved) {
+				// Reserved blocks are never freed
+				continue;
+			}
 			if ((block->tex != NULL) && (_blockGetWeight(block) <= weight)) {
 				// Free block
 				block->tex = NULL;
 				block = _blockMergeFree(block);
-				if (block->iSize >= size) {
+				if (_blockFits(block, size, align)) {
 					// Free block found (created)
 					break;
 				}
@@ -194,9 +210,18 @@ _blockAlloc(unsigned int size)
 		weight++;
 	}
 
-	// Split the block into the right size
 	if (block != NULL) {
-		block = _blockSplitFree(block, size);
+		unsigned int start = (block->iStart + align - 1) & ~(align - 1);
+
+		// Leave the space before the aligned address free
+		if (start != block->iStart) {
+			_blockSplitFree(block, start - block->iStart);
+			block = block->pNext;
+		}
+
+		// Split the block into the right size
+		if (block->iSize > size)
+			block = _blockSplitFree(block, size);
 	}
 
 	return block;
@@ -258,7 +283,7 @@ gsKit_TexManager_bind(GSGLOBAL * gsGlobal, GSTEXTURE * tex)
 
 	// Allocate new block if not already loaded
 	if (block == NULL) {
-		block = _blockAlloc(tsize + csize);
+		block = _blockAlloc(tsize + csize, 1);
 		if (block == NULL) {
 			printf("gsKit: TexManager: texture does not fit in VRAM\n");
 			tex->Vram = 0;
@@ -349,6 +374,50 @@ gsKit_TexManager_nextFrame(GSGLOBAL * gsGlobal)
 		if(block->tex != NULL) {
 			block->iUseCountPrev = block->iUseCount;
 			block->iUseCount = 0;
+		}
+	}
+}
+#endif
+
+//---------------------------------------------------------------------------
+#if F_gsKit_TexManager_reserve
+unsigned int
+gsKit_TexManager_reserve(GSGLOBAL * gsGlobal, unsigned int size, unsigned int align)
+{
+	struct SVramBlock * block;
+
+	if ((align == 0) || (align & (align - 1)))
+		return GSKIT_ALLOC_ERROR;
+
+	// Textures in the way are evicted, the least used first
+	block = _blockAlloc(size, align);
+	if (block == NULL) {
+		printf("gsKit: TexManager: reserved block does not fit in VRAM\n");
+		return GSKIT_ALLOC_ERROR;
+	}
+
+	// Not a texture: a unique pointer so the block is never seen as free
+	// and never matches a texture passed to bind/free
+	block->tex = (GSTEXTURE *)block;
+	block->iReserved = 1;
+
+	return block->iStart;
+}
+#endif
+
+//---------------------------------------------------------------------------
+#if F_gsKit_TexManager_release
+void
+gsKit_TexManager_release(GSGLOBAL * gsGlobal, unsigned int vram)
+{
+	struct SVramBlock * block;
+
+	for (block = __head; block != NULL; block = block->pNext) {
+		if (block->iReserved && (block->iStart == vram)) {
+			block->iReserved = 0;
+			block->tex = NULL;
+			_blockMergeFree(block);
+			break;
 		}
 	}
 }

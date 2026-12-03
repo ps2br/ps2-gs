@@ -232,6 +232,8 @@ add_object_library_macros(GS_TEXT_MANAGER_OBJS ee/gs/src/gsTexManager.c
 	gsKit_TexManager_invalidate
 	gsKit_TexManager_free
 	gsKit_TexManager_nextFrame
+	gsKit_TexManager_reserve
+	gsKit_TexManager_release
 )
 add_object_library_macros(GS_TEXTURE_OBJS ee/gs/src/gsTexture.c
 	gsKit_texture_size_ee

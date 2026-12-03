@@ -14,6 +14,18 @@
 [![CI](https://github.com/ps2dev/gsKit/workflows/CI/badge.svg)](https://github.com/ps2dev/gsKit/actions?query=workflow%3ACI)
 [![CI-Docker](https://github.com/ps2dev/gsKit/workflows/CI-Docker/badge.svg)](https://github.com/ps2dev/gsKit/actions?query=workflow%3ACI-Docker)
 
+## ps2br/ps2-gs
+
+This is the [ps2br](https://github.com/ps2br) fork of gsKit, used by
+[ps2-gl](https://github.com/ps2br/ps2-gl) and
+[ps2-raylib](https://github.com/ps2br/ps2-raylib). It is a drop-in replacement
+for the gsKit of ps2dev: it only adds functions, the existing functions,
+structures and library names stay the same. Added:
+
+- `gsKit_TexManager_reserve` / `gsKit_TexManager_release`: VRAM reserved in
+  the texture manager (e.g. render targets), never evicted, only the textures
+  in its way are evicted (`GSKIT_TEXMANAGER_RESERVE` is defined)
+
 ## **ATTENTION**
 
 If you are confused on how to start developing for PS2, see the
