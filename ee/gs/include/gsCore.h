@@ -249,6 +249,17 @@ void gsKit_queue_exec(GSGLOBAL *gsGlobal);
 /// Specific Draw Queue "Execution" (Kicks the Queue passed for the second argument)
 void gsKit_queue_exec_real(GSGLOBAL *gsGlobal, GSQUEUE *Queue);
 
+/// gsKit_queue_set_vif1 is available
+#define GSKIT_QUEUE_VIF1 1
+
+/// Send the queues to the DMA channel of VIF1 instead of the GIF (the channel
+/// must be initialized, dmaKit_chan_init(DMA_CHANNEL_VIF1)). The GIF data goes
+/// through PATH2 (VIF DIRECT) and data added with gsKit_heap_alloc_dma is
+/// processed by VIF1 (its DMA tags carry VIF codes), e.g. to start VU1
+/// microprograms: their XGKICK (PATH1) stays in order with the rest of the
+/// queue. Call it between two gsKit_queue_exec.
+void gsKit_queue_set_vif1(GSGLOBAL *gsGlobal, int enable);
+
 /// Allocate UCAB buffer in GSQUEUE, internal use only
 void *gsKit_alloc_ucab(int size);
 

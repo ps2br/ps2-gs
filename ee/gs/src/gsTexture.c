@@ -389,21 +389,21 @@ void gsKit_texture_send_inline(GSGLOBAL *gsGlobal, u32 *mem, int width, int heig
 	while (packets-- > 0)
 	{
 		*p_data++ = DMA_TAG( 1, 0, DMA_CNT, 0, 0, 0);
-		*p_data++ = 0;
+		*p_data++ = GSKIT_DMA_TAG_DIRECT(1);
 		*p_data++ = GIF_TAG( GS_GIF_BLOCKSIZE, 0, 0, 0, GSKIT_GIF_FLG_IMAGE, 0 );
 		*p_data++ = 0;
 		*p_data++ = DMA_TAG( GS_GIF_BLOCKSIZE, 0, DMA_REF, 0, (u32)p_mem, 0 );
-		*p_data++ = 0;
+		*p_data++ = GSKIT_DMA_TAG_DIRECT(GS_GIF_BLOCKSIZE);
 		p_mem+= (GS_GIF_BLOCKSIZE * 4);
 	}
 
 	if (remain > 0) {
 		*p_data++ = DMA_TAG( 1, 0, DMA_CNT, 0, 0, 0);
-		*p_data++ = 0;
+		*p_data++ = GSKIT_DMA_TAG_DIRECT(1);
 		*p_data++ = GIF_TAG( remain, 0, 0, 0, GSKIT_GIF_FLG_IMAGE, 0 );
 		*p_data++ = 0;
 		*p_data++ = DMA_TAG( remain, 0, DMA_REF, 0, (u32)p_mem, 0 );
-		*p_data++ = 0;
+		*p_data++ = GSKIT_DMA_TAG_DIRECT(remain);
 	}
 
 	if(clut != GS_CLUT_TEXTURE)

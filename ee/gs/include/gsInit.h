@@ -865,6 +865,9 @@ struct gsQueue
 
 	u8 mode;                ///< Mode of the draw queue (NOT USED RIGHT NOW)
 	int dbuf;               ///< Which of the pool[2] buffers we are using
+
+	u8 vif1;                ///< Sent to VIF1 instead of the GIF (gsKit_queue_set_vif1)
+	u8 tag_flush;           ///< VIF FLUSH before the next GIF data: set after data added with gsKit_heap_alloc_dma that started a VU1 microprogram
 };
 typedef struct gsQueue GSQUEUE;
 

@@ -16,6 +16,36 @@
 #include <stdio.h>
 #include <stdint.h>
 
+/// VIF codes in the upper half of the DMA tags of a queue. The GIF channel
+/// doesn't transfer the tags (TTE 0) and ignores them; VIF1 (TTE 1) runs them,
+/// so the same queue can go through VIF1 (gsKit_queue_set_vif1): DIRECT sends
+/// the GIF data of the tag through PATH2, after a FLUSH when the caller set
+/// tag_flush (its data added with gsKit_heap_alloc_dma started a VU1
+/// microprogram: FLUSH waits for its XGKICK). Never after an IMAGE transfer:
+/// its GIF tags have no EOP, PATH2 doesn't end there
+#define GSKIT_VIF_NOP          0x00000000u
+#define GSKIT_VIF_FLUSH        0x11000000u
+#define GSKIT_VIF_DIRECT(qwc)  (0x50000000u | (u32)(qwc))
+
+/// Upper half of a DMA tag sending qwc quadwords of GIF data
+#define GSKIT_DMA_TAG_DIRECT(qwc) ((u64)GSKIT_VIF_DIRECT(qwc) << 32)
+
+//  Closes the open DMA tag of a queue
+static inline void _gsKit_tag_close(GSQUEUE *q, u64 id)
+{
+	u64 *tag = (u64 *)q->dma_tag;
+	u64 vif = 0;
+
+	if (q->tag_size)
+	{
+		vif = GSKIT_DMA_TAG_DIRECT(q->tag_size) | (q->tag_flush ? GSKIT_VIF_FLUSH : GSKIT_VIF_NOP);
+		q->tag_flush = 0;
+	}
+
+	tag[0] = DMA_TAG(q->tag_size, 0, id, 0, 0, 0);
+	tag[1] = vif;
+}
+
 //  Drawbuffer Heap Allocator, GSQUEUE version
 static inline void *_gsKit_heap_alloc(GSQUEUE *q, int qsize, int bsize, int type)
 {
@@ -31,7 +61,7 @@ static inline void *_gsKit_heap_alloc(GSQUEUE *q, int qsize, int bsize, int type
 
 	if((q->tag_size + qsize) >= 65535)
 	{
-		*(u64 *)q->dma_tag = DMA_TAG(q->tag_size, 0, DMA_CNT, 0, 0, 0);
+		_gsKit_tag_close(q, DMA_CNT);
 		q->tag_size = 0;
 		q->dma_tag = q->pool_cur;
 		q->pool_cur = (u8*)q->pool_cur + 16;
@@ -81,7 +111,7 @@ static inline void *_gsKit_heap_alloc_dma(GSQUEUE *q, int qsize, int bsize)
 		*(u64 *)q->last_tag = ((u64)q->same_obj | *(u64 *)q->last_tag);
 	}
 
-	*(u64 *)q->dma_tag = DMA_TAG(q->tag_size, 0, DMA_CNT, 0, 0, 0);
+	_gsKit_tag_close(q, DMA_CNT);
 	q->tag_size = 0;
 
 	q->last_type = GIF_RESERVED;

@@ -161,6 +161,7 @@ add_object_library_macros(GS_CORE_OBJS ee/gs/src/gsCore.c
 	gsKit_set_finish
 	gsKit_queue_exec_real
 	gsKit_queue_reset
+	gsKit_queue_set_vif1
 	gsKit_queue_exec
 	gsKit_alloc_ucab
 	gsKit_free_ucab

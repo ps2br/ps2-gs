@@ -569,6 +569,19 @@ GSQUEUE gsKit_set_finish(GSGLOBAL *gsGlobal)
 #endif
 
 #if F_gsKit_queue_exec_real
+// Waits for the end of the DMA transfer of the previous queue
+static void _gsKit_queue_wait(GSQUEUE *Queue)
+{
+	if(Queue->vif1)
+	{
+		// the CPCOND0 wait of dmaKit_wait_fast follows the GIF channel
+		while(*(volatile u32 *)0x10009000 & 0x100)
+			;
+	}
+	else
+		dmaKit_wait_fast();
+}
+
 void gsKit_queue_exec_real(GSGLOBAL *gsGlobal, GSQUEUE *Queue)
 {
 	GSQUEUE oldQueue;
@@ -581,7 +594,7 @@ void gsKit_queue_exec_real(GSGLOBAL *gsGlobal, GSQUEUE *Queue)
 	// So we back up the current *state* (NOT DATA) of them here and restore it afterward.
 	oldQueue = gsKit_set_finish(gsGlobal);
 
-	*(u64 *)Queue->dma_tag = DMA_TAG(Queue->tag_size, 0, DMA_END, 0, 0, 0);
+	_gsKit_tag_close(Queue, DMA_END);
 
 	if(Queue->last_type != GIF_AD)
 	{
@@ -593,9 +606,9 @@ void gsKit_queue_exec_real(GSGLOBAL *gsGlobal, GSQUEUE *Queue)
 
 	GS_SETREG_CSR_FINISH(1);
 
-	dmaKit_wait_fast();
+	_gsKit_queue_wait(Queue);
 
-	dmaKit_send_chain_ucab(DMA_CHANNEL_GIF, Queue->pool[Queue->dbuf]);
+	dmaKit_send_chain_ucab(Queue->vif1 ? DMA_CHANNEL_VIF1 : DMA_CHANNEL_GIF, Queue->pool[Queue->dbuf]);
 
 	if(Queue->mode != GS_PERSISTENT)
 	{
@@ -605,11 +618,12 @@ void gsKit_queue_exec_real(GSGLOBAL *gsGlobal, GSQUEUE *Queue)
 		Queue->last_type = GIF_RESERVED;
 		Queue->last_tag = Queue->pool_cur;
 		Queue->tag_size = 0;
+		Queue->tag_flush = 0;
 	}
 	else
 	{
 		*Queue = oldQueue;
-		dmaKit_wait_fast();
+		_gsKit_queue_wait(Queue);
 	}
 }
 #endif
@@ -627,6 +641,7 @@ void gsKit_queue_reset(GSQUEUE *Queue)
 		Queue->last_type = GIF_RESERVED;
 		Queue->last_tag = Queue->pool_cur;
 		Queue->tag_size = 0;
+		Queue->tag_flush = 0;
 }
 #endif
 
@@ -702,6 +717,17 @@ void gsKit_queue_init(GSGLOBAL *gsGlobal, GSQUEUE *Queue, u8 mode, int size)
 	Queue->last_tag		= Queue->pool_cur;
 	Queue->last_type	= GIF_RESERVED;
 	Queue->mode			= mode;
+	Queue->vif1			= 0;
+	Queue->tag_flush	= 0;
+}
+#endif
+
+#if F_gsKit_queue_set_vif1
+void gsKit_queue_set_vif1(GSGLOBAL *gsGlobal, int enable)
+{
+	// the queues are complete DMA chains between two gsKit_queue_exec
+	gsGlobal->Os_Queue->vif1 = enable ? 1 : 0;
+	gsGlobal->Per_Queue->vif1 = enable ? 1 : 0;
 }
 #endif
 
