@@ -115,6 +115,11 @@ void gsKit_setactive(GSGLOBAL *gsGlobal)
                                  gsGlobal->Width / 64, gsGlobal->PSM, 0 );
 	*p_data++ = GS_FRAME_2;
 
+	// a queue sent through VIF1 (PATH2) must be done before the new FRAME
+	// is sent on PATH3, or its end would be drawn into the next buffer
+	if(gsGlobal->Os_Queue->vif1 || gsGlobal->Per_Queue->vif1)
+		while(*(volatile u32 *)0x10009000 & 0x100)
+			;
 	dmaKit_wait_fast();
 	dmaKit_send_ucab(DMA_CHANNEL_GIF, p_store, 5);
 }
