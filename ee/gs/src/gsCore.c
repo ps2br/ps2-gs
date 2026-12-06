@@ -591,7 +591,10 @@ void gsKit_queue_exec_real(GSGLOBAL *gsGlobal, GSQUEUE *Queue)
 {
 	GSQUEUE oldQueue;
 
-	if(Queue->tag_size == 0)
+	// Nothing queued since the buffer started. tag_size alone is not enough:
+	// gsKit_heap_alloc_dma leaves it at 0, and a queue that ends with such
+	// data (a VU1 batch) would then never be sent, growing past its pool.
+	if(Queue->tag_size == 0 && (u8 *)Queue->pool_cur == (u8 *)Queue->pool[Queue->dbuf] + 16)
 		return;
 
 	// This superstrange oldQueue crap is because Persistent drawbuffers need to be "backed up"
